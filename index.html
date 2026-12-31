@@ -1,0 +1,1994 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover" />
+  <meta name="theme-color" content="#0a0a0a" />
+  <meta name="background-color" content="#0a0a0a" />
+  <meta name="color-scheme" content="dark" />
+  <meta name="mobile-web-app-capable" content="yes" />
+  <meta name="apple-mobile-web-app-capable" content="yes" />
+  <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent" />
+  <meta name="description" content="Minimal offline-first 24-hour sleep chunk recorder and history tracker." />
+  <title>SleepRecorder</title>
+  <link rel="manifest" href="./manifest.json" />
+  <link rel="icon" type="image/svg+xml" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 512 512'%3E%3Crect width='512' height='512' rx='112' fill='%230a0a0a'/%3E%3Ccircle cx='256' cy='256' r='176' fill='%23161622' stroke='%236366f1' stroke-width='12'/%3E%3Cpath d='M316 176a96 96 0 1 0 36 164 80 80 0 1 1-36-164z' fill='%23818cf8'/%3E%3C/svg%3E" />
+  <style>
+    :root {
+      --bg: #0a0a0a;
+      --surface: #121215;
+      --surface-2: #1a1a20;
+      --border: #26262e;
+      --text: #f5f5f7;
+      --text-dim: #a1a1aa;
+      --text-muted: #71717a;
+      --accent: #6366f1;
+      --accent-soft: rgba(99, 102, 241, 0.16);
+      --accent-bright: #818cf8;
+      --danger: #e11d48;
+      --danger-soft: rgba(225, 29, 72, 0.15);
+      --ok: #22c55e;
+      --ok-soft: rgba(34, 197, 94, 0.15);
+      --warn: #f59e0b;
+      --warn-soft: rgba(245, 158, 11, 0.16);
+      --over: #38bdf8;
+      --over-soft: rgba(56, 189, 248, 0.15);
+      --radius: 16px;
+      --radius-sm: 12px;
+    }
+
+    * {
+      box-sizing: border-box;
+      -webkit-tap-highlight-color: transparent;
+    }
+
+    html, body {
+      margin: 0;
+      padding: 0;
+      background-color: var(--bg);
+      color: var(--text);
+      font-family: system-ui, -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, Oxygen, Ubuntu, Cantarell, sans-serif;
+      line-height: 1.45;
+      -webkit-font-smoothing: antialiased;
+      min-height: 100%;
+    }
+
+    body {
+      padding: 12px 14px calc(28px + env(safe-area-inset-bottom));
+      max-width: 560px;
+      margin: 0 auto;
+    }
+
+    button, input, select {
+      font-family: inherit;
+      color: inherit;
+    }
+
+    .tabular {
+      font-variant-numeric: tabular-nums;
+    }
+
+    /* Header */
+    .topbar {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 10px;
+      padding: 4px 2px 14px;
+    }
+
+    .brand {
+      display: flex;
+      align-items: center;
+      gap: 10px;
+    }
+
+    .brand-icon {
+      width: 34px;
+      height: 34px;
+      border-radius: 10px;
+      background: var(--surface-2);
+      border: 1px solid var(--border);
+      display: grid;
+      place-items: center;
+      flex-shrink: 0;
+    }
+
+    .brand-title {
+      font-size: 1.15rem;
+      font-weight: 700;
+      letter-spacing: -0.02em;
+      margin: 0;
+    }
+
+    .brand-sub {
+      font-size: 0.76rem;
+      color: var(--text-dim);
+      margin-top: 1px;
+    }
+
+    .topbar-actions {
+      display: flex;
+      align-items: center;
+      gap: 8px;
+    }
+
+    .icon-btn {
+      min-width: 44px;
+      min-height: 44px;
+      border-radius: 12px;
+      border: 1px solid var(--border);
+      background: var(--surface);
+      color: var(--text);
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      cursor: pointer;
+      padding: 0 12px;
+      font-size: 0.85rem;
+      font-weight: 600;
+      gap: 6px;
+    }
+
+    .icon-btn:active {
+      transform: scale(0.97);
+      background: var(--surface-2);
+    }
+
+    /* Cards */
+    .card {
+      background: var(--surface);
+      border: 1px solid var(--border);
+      border-radius: var(--radius);
+      padding: 16px;
+      margin-bottom: 14px;
+    }
+
+    .card-header {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 10px;
+      margin-bottom: 12px;
+    }
+
+    .card-title {
+      font-size: 0.88rem;
+      font-weight: 700;
+      text-transform: uppercase;
+      letter-spacing: 0.06em;
+      color: var(--text-dim);
+      margin: 0;
+    }
+
+    /* Live Timer Hero */
+    .timer-card {
+      background: linear-gradient(180deg, #13131b 0%, var(--surface) 100%);
+    }
+
+    .timer-card.is-sleeping {
+      border-color: rgba(129, 140, 248, 0.5);
+      background: linear-gradient(180deg, #171728 0%, var(--surface) 100%);
+    }
+
+    .live-status-row {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 8px;
+      margin-bottom: 10px;
+    }
+
+    .live-pill {
+      display: inline-flex;
+      align-items: center;
+      gap: 7px;
+      font-size: 0.8rem;
+      font-weight: 700;
+      padding: 5px 10px;
+      border-radius: 999px;
+      background: var(--surface-2);
+      color: var(--text-dim);
+      border: 1px solid var(--border);
+    }
+
+    .live-pill.active {
+      background: var(--accent-soft);
+      color: #c7d2fe;
+      border-color: rgba(129, 140, 248, 0.4);
+    }
+
+    .pulse-dot {
+      width: 8px;
+      height: 8px;
+      border-radius: 50%;
+      background: var(--text-muted);
+    }
+
+    .live-pill.active .pulse-dot {
+      background: var(--accent-bright);
+      box-shadow: 0 0 0 0 rgba(129, 140, 248, 0.7);
+      animation: pulse 1.8s infinite;
+    }
+
+    @keyframes pulse {
+      0% { box-shadow: 0 0 0 0 rgba(129, 140, 248, 0.7); }
+      70% { box-shadow: 0 0 0 8px rgba(129, 140, 248, 0); }
+      100% { box-shadow: 0 0 0 0 rgba(129, 140, 248, 0); }
+    }
+
+    .live-clock {
+      font-size: 2.6rem;
+      font-weight: 800;
+      letter-spacing: -0.03em;
+      line-height: 1.1;
+      margin: 4px 0 6px;
+      color: var(--text);
+    }
+
+    .live-sub {
+      font-size: 0.86rem;
+      color: var(--text-dim);
+      margin-bottom: 14px;
+      min-height: 20px;
+    }
+
+    .btn-stack {
+      display: flex;
+      flex-direction: column;
+      gap: 10px;
+    }
+
+    .btn-row {
+      display: flex;
+      gap: 10px;
+    }
+
+    .btn {
+      min-height: 52px;
+      border-radius: 14px;
+      border: 1px solid transparent;
+      font-size: 1rem;
+      font-weight: 700;
+      cursor: pointer;
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      gap: 8px;
+      padding: 0 16px;
+      width: 100%;
+      transition: transform 0.08s ease, opacity 0.15s ease;
+    }
+
+    .btn:active {
+      transform: scale(0.98);
+    }
+
+    .btn-primary {
+      background: var(--accent);
+      color: #ffffff;
+    }
+
+    .btn-stop {
+      background: var(--danger);
+      color: #ffffff;
+    }
+
+    .btn-secondary {
+      background: var(--surface-2);
+      border-color: var(--border);
+      color: var(--text);
+      min-height: 48px;
+      font-size: 0.94rem;
+    }
+
+    .btn-ghost-danger {
+      background: var(--danger-soft);
+      border-color: rgba(225, 29, 72, 0.35);
+      color: #fda4af;
+      min-height: 48px;
+      font-size: 0.9rem;
+      flex: 0 0 auto;
+      width: auto;
+      padding: 0 16px;
+    }
+
+    .btn-sm {
+      min-height: 40px;
+      font-size: 0.84rem;
+      font-weight: 600;
+      border-radius: 10px;
+      padding: 0 12px;
+    }
+
+    /* Summary Card */
+    .summary-top {
+      display: flex;
+      align-items: flex-end;
+      justify-content: space-between;
+      gap: 12px;
+      flex-wrap: wrap;
+      margin-bottom: 12px;
+    }
+
+    .total-duration {
+      font-size: 2.3rem;
+      font-weight: 800;
+      letter-spacing: -0.03em;
+      line-height: 1.05;
+    }
+
+    .status-badge {
+      display: inline-flex;
+      align-items: center;
+      gap: 6px;
+      padding: 6px 12px;
+      border-radius: 999px;
+      font-size: 0.82rem;
+      font-weight: 700;
+      letter-spacing: 0.02em;
+    }
+
+    .status-under {
+      background: var(--warn-soft);
+      color: #fbbf24;
+      border: 1px solid rgba(245, 158, 11, 0.35);
+    }
+
+    .status-in-range {
+      background: var(--ok-soft);
+      color: #4ade80;
+      border: 1px solid rgba(34, 197, 94, 0.35);
+    }
+
+    .status-over {
+      background: var(--over-soft);
+      color: #7dd3fc;
+      border: 1px solid rgba(56, 189, 248, 0.35);
+    }
+
+    .guideline-note {
+      font-size: 0.84rem;
+      color: var(--text-dim);
+      margin-bottom: 12px;
+    }
+
+    .targets-row {
+      display: grid;
+      grid-template-columns: 1fr 1fr;
+      gap: 8px;
+      margin-bottom: 16px;
+    }
+
+    .target-chip {
+      background: var(--surface-2);
+      border: 1px solid var(--border);
+      border-radius: 12px;
+      padding: 10px 12px;
+    }
+
+    .target-chip-label {
+      font-size: 0.75rem;
+      color: var(--text-muted);
+      margin-bottom: 2px;
+    }
+
+    .target-chip-val {
+      font-size: 0.98rem;
+      font-weight: 700;
+    }
+
+    .val-pos { color: #4ade80; }
+    .val-neg { color: #fbbf24; }
+    .val-neu { color: var(--text); }
+
+    /* 24-hour Timeline */
+    .timeline-wrap {
+      margin-bottom: 16px;
+    }
+
+    .timeline-label-row {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      font-size: 0.78rem;
+      color: var(--text-dim);
+      margin-bottom: 6px;
+    }
+
+    .timeline-bar {
+      position: relative;
+      height: 36px;
+      background: #0d0d10;
+      border: 1px solid var(--border);
+      border-radius: 10px;
+      overflow: hidden;
+    }
+
+    .timeline-grid {
+      position: absolute;
+      inset: 0;
+      display: flex;
+      pointer-events: none;
+    }
+
+    .timeline-grid span {
+      flex: 1;
+      border-right: 1px dashed rgba(255, 255, 255, 0.08);
+    }
+
+    .timeline-grid span:last-child {
+      border-right: none;
+    }
+
+    .timeline-seg {
+      position: absolute;
+      top: 4px;
+      bottom: 4px;
+      background: linear-gradient(180deg, #818cf8 0%, #6366f1 100%);
+      border-radius: 6px;
+      min-width: 4px;
+      cursor: pointer;
+      border: 1px solid rgba(255, 255, 255, 0.18);
+    }
+
+    .timeline-seg.live-seg {
+      background: repeating-linear-gradient(
+        -45deg,
+        rgba(129, 140, 248, 0.75),
+        rgba(129, 140, 248, 0.75) 6px,
+        rgba(99, 102, 241, 0.35) 6px,
+        rgba(99, 102, 241, 0.35) 12px
+      );
+      border: 1px dashed #c7d2fe;
+      cursor: default;
+    }
+
+    .timeline-now {
+      position: absolute;
+      top: 0;
+      bottom: 0;
+      width: 2px;
+      background: #f43f5e;
+      pointer-events: none;
+      z-index: 3;
+    }
+
+    .timeline-ticks {
+      display: flex;
+      justify-content: space-between;
+      font-size: 0.72rem;
+      color: var(--text-muted);
+      margin-top: 5px;
+    }
+
+    /* Chunks List */
+    .chunks-heading {
+      font-size: 0.8rem;
+      font-weight: 700;
+      color: var(--text-dim);
+      margin: 0 0 8px;
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+    }
+
+    .chunk-list {
+      display: flex;
+      flex-direction: column;
+      gap: 8px;
+    }
+
+    .chunk-item {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 10px;
+      background: var(--surface-2);
+      border: 1px solid var(--border);
+      border-radius: 12px;
+      padding: 10px 12px;
+    }
+
+    .chunk-info {
+      min-width: 0;
+    }
+
+    .chunk-time {
+      font-size: 0.94rem;
+      font-weight: 600;
+      color: var(--text);
+    }
+
+    .chunk-meta {
+      font-size: 0.78rem;
+      color: var(--text-dim);
+      margin-top: 2px;
+    }
+
+    .chunk-actions {
+      display: flex;
+      gap: 6px;
+      flex-shrink: 0;
+    }
+
+    .chip-btn {
+      min-width: 44px;
+      min-height: 40px;
+      padding: 0 10px;
+      border-radius: 10px;
+      border: 1px solid var(--border);
+      background: var(--surface);
+      color: var(--text);
+      font-size: 0.8rem;
+      font-weight: 600;
+      cursor: pointer;
+    }
+
+    .chip-btn.del {
+      color: #fda4af;
+      border-color: rgba(225, 29, 72, 0.3);
+    }
+
+    .empty-state {
+      text-align: center;
+      padding: 18px 12px;
+      color: var(--text-muted);
+      font-size: 0.88rem;
+      border: 1px dashed var(--border);
+      border-radius: 12px;
+    }
+
+    /* History Section */
+    .backup-row {
+      display: grid;
+      grid-template-columns: repeat(3, 1fr);
+      gap: 8px;
+      margin-bottom: 12px;
+    }
+
+    .history-scroll {
+      max-height: 420px;
+      overflow-y: auto;
+      -webkit-overflow-scrolling: touch;
+      display: flex;
+      flex-direction: column;
+      gap: 8px;
+      padding-right: 2px;
+    }
+
+    .history-row {
+      background: var(--surface-2);
+      border: 1px solid var(--border);
+      border-radius: 12px;
+      padding: 12px;
+      cursor: pointer;
+      text-align: left;
+      width: 100%;
+      transition: border-color 0.12s ease;
+    }
+
+    .history-row:active {
+      border-color: var(--accent);
+    }
+
+    .history-top {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      gap: 8px;
+      margin-bottom: 6px;
+    }
+
+    .history-date {
+      font-size: 0.94rem;
+      font-weight: 700;
+      color: var(--text);
+    }
+
+    .history-total {
+      font-size: 1rem;
+      font-weight: 800;
+    }
+
+    .history-bottom {
+      display: flex;
+      flex-wrap: wrap;
+      align-items: center;
+      gap: 8px 12px;
+      font-size: 0.8rem;
+      color: var(--text-dim);
+    }
+
+    .mini-badge {
+      padding: 2px 8px;
+      border-radius: 999px;
+      font-size: 0.72rem;
+      font-weight: 700;
+    }
+
+    /* Modal / Bottom Sheet */
+    .modal-backdrop {
+      position: fixed;
+      inset: 0;
+      background: rgba(0, 0, 0, 0.78);
+      display: none;
+      align-items: flex-end;
+      justify-content: center;
+      z-index: 50;
+      padding: 12px;
+    }
+
+    .modal-backdrop.open {
+      display: flex;
+    }
+
+    .modal-sheet {
+      width: 100%;
+      max-width: 540px;
+      max-height: 90vh;
+      overflow-y: auto;
+      background: #141418;
+      border: 1px solid var(--border);
+      border-radius: 20px;
+      padding: 18px 16px calc(18px + env(safe-area-inset-bottom));
+    }
+
+    .modal-head {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      margin-bottom: 14px;
+    }
+
+    .modal-title {
+      font-size: 1.08rem;
+      font-weight: 700;
+      margin: 0;
+    }
+
+    .field {
+      margin-bottom: 14px;
+    }
+
+    .field label {
+      display: block;
+      font-size: 0.82rem;
+      font-weight: 600;
+      color: var(--text-dim);
+      margin-bottom: 6px;
+    }
+
+    .field input, .field select {
+      width: 100%;
+      min-height: 48px;
+      padding: 10px 12px;
+      border-radius: 12px;
+      border: 1px solid var(--border);
+      background: #0c0c0f;
+      color: var(--text);
+      font-size: 1rem;
+      color-scheme: dark;
+    }
+
+    .quick-presets {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 6px;
+      margin-bottom: 12px;
+    }
+
+    .preset-chip {
+      min-height: 36px;
+      padding: 0 11px;
+      border-radius: 999px;
+      border: 1px solid var(--border);
+      background: var(--surface-2);
+      color: var(--text-dim);
+      font-size: 0.78rem;
+      font-weight: 600;
+      cursor: pointer;
+    }
+
+    .form-preview {
+      padding: 10px 12px;
+      border-radius: 12px;
+      background: var(--surface-2);
+      border: 1px solid var(--border);
+      font-size: 0.88rem;
+      margin-bottom: 14px;
+    }
+
+    .form-error {
+      color: #fda4af;
+      background: var(--danger-soft);
+      border: 1px solid rgba(225, 29, 72, 0.35);
+      border-radius: 10px;
+      padding: 9px 12px;
+      font-size: 0.84rem;
+      margin-bottom: 12px;
+      display: none;
+    }
+
+    .toast {
+      position: fixed;
+      left: 50%;
+      bottom: calc(20px + env(safe-area-inset-bottom));
+      transform: translateX(-50%) translateY(20px);
+      background: #1f1f27;
+      color: var(--text);
+      border: 1px solid var(--border);
+      padding: 10px 16px;
+      border-radius: 999px;
+      font-size: 0.86rem;
+      font-weight: 600;
+      opacity: 0;
+      pointer-events: none;
+      transition: opacity 0.2s ease, transform 0.2s ease;
+      z-index: 80;
+      max-width: 90vw;
+      text-align: center;
+    }
+
+    .toast.show {
+      opacity: 1;
+      transform: translateX(-50%) translateY(0);
+    }
+
+    .sr-only {
+      position: absolute;
+      width: 1px;
+      height: 1px;
+      overflow: hidden;
+      clip: rect(0, 0, 0, 0);
+      white-space: nowrap;
+    }
+  </style>
+</head>
+<body>
+  <header class="topbar">
+    <div class="brand">
+      <div class="brand-icon" aria-hidden="true">
+        <svg width="20" height="20" viewBox="0 0 24 24" fill="none">
+          <path d="M21 12.79A9 9 0 1 1 11.21 3a7 7 0 0 0 9.79 9.79Z" fill="#818cf8"/>
+        </svg>
+      </div>
+      <div>
+        <h1 class="brand-title">SleepRecorder</h1>
+        <div class="brand-sub" id="cycleSubtitle">Cycle: 00:00 – 00:00</div>
+      </div>
+    </div>
+    <div class="topbar-actions">
+      <button type="button" class="icon-btn" id="installBtn" style="display:none;" aria-label="Install app">Install</button>
+      <button type="button" class="icon-btn" id="openSettingsBtn" aria-label="Settings">
+        <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+          <circle cx="12" cy="12" r="3"></circle>
+          <path d="M19.4 15a1.65 1.65 0 0 0 .33 1.82l.06.06a2 2 0 1 1-2.83 2.83l-.06-.06a1.65 1.65 0 0 0-1.82-.33 1.65 1.65 0 0 0-1 1.51V21a2 2 0 1 1-4 0v-.09A1.65 1.65 0 0 0 9 19.4a1.65 1.65 0 0 0-1.82.33l-.06.06a2 2 0 1 1-2.83-2.83l.06-.06a1.65 1.65 0 0 0 .33-1.82 1.65 1.65 0 0 0-1.51-1H3a2 2 0 1 1 0-4h.09A1.65 1.65 0 0 0 4.6 9a1.65 1.65 0 0 0-.33-1.82l-.06-.06a2 2 0 1 1 2.83-2.83l.06.06a1.65 1.65 0 0 0 1.82.33H9a1.65 1.65 0 0 0 1-1.51V3a2 2 0 1 1 4 0v.09a1.65 1.65 0 0 0 1 1.51 1.65 1.65 0 0 0 1.82-.33l.06-.06a2 2 0 1 1 2.83 2.83l-.06.06a1.65 1.65 0 0 0-.33 1.82V9a1.65 1.65 0 0 0 1.51 1H21a2 2 0 1 1 0 4h-.09a1.65 1.65 0 0 0-1.51 1Z"></path>
+        </svg>
+        <span>Settings</span>
+      </button>
+    </div>
+  </header>
+
+  <main>
+    <!-- Primary Timer & Manual Add -->
+    <section class="card timer-card" id="timerCard" aria-label="Sleep Timer">
+      <div class="live-status-row">
+        <span class="live-pill" id="livePill">
+          <span class="pulse-dot"></span>
+          <span id="livePillText">Ready to Record</span>
+        </span>
+        <span class="tabular" style="font-size:0.8rem;color:var(--text-muted);" id="currentDateLabel"></span>
+      </div>
+
+      <div class="live-clock tabular" id="liveClock">00:00:00</div>
+      <div class="live-sub" id="liveSub">Tap Start Sleep when going to bed or taking a nap.</div>
+
+      <div class="btn-stack">
+        <div class="btn-row">
+          <button type="button" class="btn btn-primary" id="toggleSleepBtn">Start Sleep</button>
+          <button type="button" class="btn btn-ghost-danger" id="discardLiveBtn" style="display:none;">Discard</button>
+        </div>
+        <button type="button" class="btn btn-secondary" id="openManualAddBtn">+ Manual Add Past Sleep</button>
+      </div>
+    </section>
+
+    <!-- 24-Hour Daily Summary -->
+    <section class="card" aria-label="Today Summary">
+      <div class="card-header">
+        <h2 class="card-title" id="todayHeading">Current 24h Cycle</h2>
+        <span style="font-size:0.78rem;color:var(--text-dim);" id="todayChunkCount">0 chunks</span>
+      </div>
+
+      <div class="summary-top">
+        <div class="total-duration tabular" id="todayTotal">0h 00m</div>
+        <div class="status-badge status-under" id="todayStatusBadge">Under (&lt;7h)</div>
+      </div>
+
+      <div class="guideline-note" id="guidelineNote">
+        NSF guideline (24-year-old adult): <strong>7–9 hours</strong> per 24-hour cycle.
+      </div>
+
+      <div class="targets-row">
+        <div class="target-chip">
+          <div class="target-chip-label">vs 7h Minimum</div>
+          <div class="target-chip-val tabular" id="diff7hVal">-7h 00m</div>
+        </div>
+        <div class="target-chip">
+          <div class="target-chip-label">vs 8h Midpoint</div>
+          <div class="target-chip-val tabular" id="diff8hVal">-8h 00m</div>
+        </div>
+      </div>
+
+      <div class="timeline-wrap">
+        <div class="timeline-label-row">
+          <span>24-Hour Timeline</span>
+          <span class="tabular" id="timelineWindowText">00:00 – 24:00</span>
+        </div>
+        <div class="timeline-bar" id="todayTimelineBar" role="img" aria-label="24-hour sleep timeline">
+          <div class="timeline-grid"><span></span><span></span><span></span><span></span></div>
+        </div>
+        <div class="timeline-ticks tabular" id="todayTimelineTicks">
+          <span>00:00</span><span>06:00</span><span>12:00</span><span>18:00</span><span>00:00</span>
+        </div>
+      </div>
+
+      <div class="chunks-heading">
+        <span>Today's Sleep Chunks</span>
+        <span style="font-weight:400;color:var(--text-muted);font-size:0.74rem;">Tap Edit or timeline block</span>
+      </div>
+      <div class="chunk-list" id="todayChunkList"></div>
+    </section>
+
+    <!-- Rolling Historical Record -->
+    <section class="card" aria-label="Sleep History">
+      <div class="card-header">
+        <h2 class="card-title">Completed 24h History</h2>
+        <span style="font-size:0.78rem;color:var(--text-dim);" id="historyCountLabel">0 days</span>
+      </div>
+
+      <div class="backup-row">
+        <button type="button" class="btn btn-secondary btn-sm" id="exportJsonBtn">Export JSON</button>
+        <button type="button" class="btn btn-secondary btn-sm" id="exportCsvBtn">Export CSV</button>
+        <button type="button" class="btn btn-secondary btn-sm" id="importJsonBtn">Import JSON</button>
+      </div>
+      <input type="file" id="importFileInput" accept=".json,application/json" class="sr-only" />
+
+      <div class="history-scroll" id="historyList"></div>
+    </section>
+  </main>
+
+  <!-- Manual Add / Edit Chunk Modal -->
+  <div class="modal-backdrop" id="chunkModal" role="dialog" aria-modal="true" aria-labelledby="chunkModalTitle">
+    <div class="modal-sheet">
+      <div class="modal-head">
+        <h3 class="modal-title" id="chunkModalTitle">Add Sleep Chunk</h3>
+        <button type="button" class="icon-btn" id="closeChunkModalBtn" aria-label="Close">✕</button>
+      </div>
+
+      <div class="quick-presets" id="quickPresets">
+        <button type="button" class="preset-chip" data-mins="20">20m Nap</button>
+        <button type="button" class="preset-chip" data-mins="90">1.5h Nap</button>
+        <button type="button" class="preset-chip" data-mins="300">5h Block</button>
+        <button type="button" class="preset-chip" data-mins="480">8h Night</button>
+      </div>
+
+      <div class="field">
+        <label for="chunkStartInput">Start Date &amp; Time</label>
+        <input type="datetime-local" id="chunkStartInput" />
+      </div>
+
+      <div class="field">
+        <label for="chunkEndInput">End Date &amp; Time</label>
+        <input type="datetime-local" id="chunkEndInput" />
+      </div>
+
+      <div class="form-preview tabular" id="chunkDurationPreview">Duration: 0h 00m</div>
+      <div class="form-error" id="chunkFormError"></div>
+
+      <div class="btn-row">
+        <button type="button" class="btn btn-secondary" id="cancelChunkBtn">Cancel</button>
+        <button type="button" class="btn btn-primary" id="saveChunkBtn">Save Chunk</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- History Day Inspector Modal -->
+  <div class="modal-backdrop" id="dayModal" role="dialog" aria-modal="true" aria-labelledby="dayModalTitle">
+    <div class="modal-sheet">
+      <div class="modal-head">
+        <h3 class="modal-title" id="dayModalTitle">Cycle Details</h3>
+        <button type="button" class="icon-btn" id="closeDayModalBtn" aria-label="Close">✕</button>
+      </div>
+      <div id="dayModalSummary" style="margin-bottom:12px;"></div>
+      <div class="timeline-wrap">
+        <div class="timeline-bar" id="dayModalTimelineBar">
+          <div class="timeline-grid"><span></span><span></span><span></span><span></span></div>
+        </div>
+        <div class="timeline-ticks tabular" id="dayModalTimelineTicks"></div>
+      </div>
+      <div class="chunk-list" id="dayModalChunkList" style="margin-bottom:14px;"></div>
+      <button type="button" class="btn btn-secondary" id="addChunkToDayBtn">+ Add Chunk to This Cycle</button>
+    </div>
+  </div>
+
+  <!-- Settings Modal -->
+  <div class="modal-backdrop" id="settingsModal" role="dialog" aria-modal="true" aria-labelledby="settingsModalTitle">
+    <div class="modal-sheet">
+      <div class="modal-head">
+        <h3 class="modal-title" id="settingsModalTitle">Settings</h3>
+        <button type="button" class="icon-btn" id="closeSettingsBtn" aria-label="Close">✕</button>
+      </div>
+
+      <div class="field">
+        <label for="cutoffHourSelect">24-Hour Cycle Cutoff Hour</label>
+        <select id="cutoffHourSelect"></select>
+        <div style="font-size:0.78rem;color:var(--text-muted);margin-top:6px;">
+          Default is 00:00 (midnight-to-midnight). Changing this recalculates daily cycles without altering your raw sleep timestamps.
+        </div>
+      </div>
+
+      <div class="form-preview" style="font-size:0.82rem;color:var(--text-dim);">
+        <strong>Guideline Reference:</strong> National Sleep Foundation recommends <strong>7–9 hours</strong> per 24-hour cycle for a 24-year-old adult. All records are saved offline in this device's <code>localStorage</code>.
+      </div>
+
+      <div class="btn-stack">
+        <button type="button" class="btn btn-primary" id="saveSettingsBtn">Save Settings</button>
+        <button type="button" class="btn btn-ghost-danger" style="width:100%;" id="clearAllDataBtn">Reset All Stored Data</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- Import Mode Modal -->
+  <div class="modal-backdrop" id="importModal" role="dialog" aria-modal="true" aria-labelledby="importModalTitle">
+    <div class="modal-sheet">
+      <div class="modal-head">
+        <h3 class="modal-title" id="importModalTitle">Import JSON Backup</h3>
+        <button type="button" class="icon-btn" id="closeImportModalBtn" aria-label="Close">✕</button>
+      </div>
+      <p style="font-size:0.9rem;color:var(--text-dim);margin:0 0 14px;" id="importSummaryText"></p>
+      <div class="btn-stack">
+        <button type="button" class="btn btn-primary" id="importMergeBtn">Merge with Existing Data</button>
+        <button type="button" class="btn btn-ghost-danger" style="width:100%;" id="importReplaceBtn">Replace All Existing Data</button>
+        <button type="button" class="btn btn-secondary" id="importCancelBtn">Cancel</button>
+      </div>
+    </div>
+  </div>
+
+  <div class="toast" id="toast" role="status" aria-live="polite"></div>
+
+  <script>
+    (function () {
+      'use strict';
+
+      const KEYS = {
+        CHUNKS: 'sr_chunks_v1',
+        ACTIVE: 'sr_active_v1',
+        SETTINGS: 'sr_settings_v1',
+        HISTORY: 'sr_history_v1'
+      };
+
+      const HOUR_MS = 3600000;
+      const MIN_7H_MS = 7 * HOUR_MS;
+      const MID_8H_MS = 8 * HOUR_MS;
+      const MAX_9H_MS = 9 * HOUR_MS;
+
+      // State
+      let chunks = [];
+      let activeSession = null; // { start: number } | null
+      let settings = { cutoffHour: 0, trackingStartDate: '' };
+      let completedHistory = {}; // { [cycleDate]: record }
+
+      let editingChunkId = null;
+      let inspectedCycleDate = null;
+      let pendingImportPayload = null;
+      let lastRenderedCycleDate = '';
+      let deferredInstallPrompt = null;
+
+      // DOM helpers
+      const $ = (id) => document.getElementById(id);
+      const pad2 = (n) => String(n).padStart(2, '0');
+
+      function formatLocalYMD(dateObj) {
+        return `${dateObj.getFullYear()}-${pad2(dateObj.getMonth() + 1)}-${pad2(dateObj.getDate())}`;
+      }
+
+      function parseYMD(ymd) {
+        const [y, m, d] = ymd.split('-').map(Number);
+        return { y, m, d };
+      }
+
+      function addDaysYMD(ymd, deltaDays) {
+        const { y, m, d } = parseYMD(ymd);
+        return formatLocalYMD(new Date(y, m - 1, d + deltaDays, 12, 0, 0, 0));
+      }
+
+      function getCycleDateForTimestamp(ts, cutoffHour) {
+        const d = new Date(ts);
+        const cutoffToday = new Date(d.getFullYear(), d.getMonth(), d.getDate(), cutoffHour, 0, 0, 0).getTime();
+        if (ts >= cutoffToday) {
+          return formatLocalYMD(d);
+        }
+        const prev = new Date(d.getFullYear(), d.getMonth(), d.getDate() - 1, 12, 0, 0, 0);
+        return formatLocalYMD(prev);
+      }
+
+      function getCycleBounds(cycleDateStr, cutoffHour) {
+        const { y, m, d } = parseYMD(cycleDateStr);
+        const start = new Date(y, m - 1, d, cutoffHour, 0, 0, 0).getTime();
+        const end = new Date(y, m - 1, d + 1, cutoffHour, 0, 0, 0).getTime();
+        return { start, end };
+      }
+
+      function formatTimeHM(ts) {
+        const d = new Date(ts);
+        return `${pad2(d.getHours())}:${pad2(d.getMinutes())}`;
+      }
+
+      function formatDisplayDate(ymd) {
+        const { y, m, d } = parseYMD(ymd);
+        const dateObj = new Date(y, m - 1, d, 12, 0, 0, 0);
+        return dateObj.toLocaleDateString(undefined, { weekday: 'short', month: 'short', day: 'numeric', year: 'numeric' });
+      }
+
+      function formatDuration(ms) {
+        if (ms <= 0) return '0h 00m';
+        if (ms < 60000) return `${Math.max(1, Math.floor(ms / 1000))}s`;
+        const totalMins = Math.floor(ms / 60000);
+        const h = Math.floor(totalMins / 60);
+        const m = totalMins % 60;
+        return `${h}h ${pad2(m)}m`;
+      }
+
+      function formatSignedDiff(diffMs) {
+        const absMins = Math.round(Math.abs(diffMs) / 60000);
+        if (absMins === 0) return '0m (on target)';
+        const sign = diffMs > 0 ? '+' : '-';
+        const h = Math.floor(absMins / 60);
+        const m = absMins % 60;
+        if (h === 0) return `${sign}${m}m`;
+        return `${sign}${h}h ${pad2(m)}m`;
+      }
+
+      function formatHMS(ms) {
+        const totalSecs = Math.max(0, Math.floor(ms / 1000));
+        const h = Math.floor(totalSecs / 3600);
+        const m = Math.floor((totalSecs % 3600) / 60);
+        const s = totalSecs % 60;
+        return `${pad2(h)}:${pad2(m)}:${pad2(s)}`;
+      }
+
+      function toLocalDatetimeInputValue(ms) {
+        const d = new Date(ms);
+        return `${d.getFullYear()}-${pad2(d.getMonth() + 1)}-${pad2(d.getDate())}T${pad2(d.getHours())}:${pad2(d.getMinutes())}`;
+      }
+
+      function parseLocalDatetimeInput(val) {
+        if (!val || !val.includes('T')) return NaN;
+        const [datePart, timePart] = val.split('T');
+        const [y, m, d] = datePart.split('-').map(Number);
+        const [hh, mm] = timePart.split(':').map(Number);
+        if ([y, m, d, hh, mm].some((n) => Number.isNaN(n))) return NaN;
+        return new Date(y, m - 1, d, hh, mm, 0, 0).getTime();
+      }
+
+      function generateId() {
+        return `c_${Date.now().toString(36)}_${Math.random().toString(36).slice(2, 8)}`;
+      }
+
+      function showToast(msg) {
+        const el = $('toast');
+        el.textContent = msg;
+        el.classList.add('show');
+        clearTimeout(showToast._t);
+        showToast._t = setTimeout(() => el.classList.remove('show'), 2600);
+      }
+
+      // Persistence
+      function loadState() {
+        try {
+          const rawChunks = JSON.parse(localStorage.getItem(KEYS.CHUNKS) || '[]');
+          chunks = Array.isArray(rawChunks)
+            ? rawChunks.filter((c) => c && typeof c.start === 'number' && typeof c.end === 'number' && c.end > c.start)
+                .map((c) => ({ id: String(c.id || generateId()), start: c.start, end: c.end }))
+            : [];
+        } catch {
+          chunks = [];
+        }
+
+        try {
+          const rawActive = JSON.parse(localStorage.getItem(KEYS.ACTIVE) || 'null');
+          activeSession = rawActive && typeof rawActive.start === 'number' ? { start: rawActive.start } : null;
+        } catch {
+          activeSession = null;
+        }
+
+        try {
+          const rawSettings = JSON.parse(localStorage.getItem(KEYS.SETTINGS) || '{}');
+          const cutoff = Number.isInteger(rawSettings.cutoffHour) && rawSettings.cutoffHour >= 0 && rawSettings.cutoffHour <= 23
+            ? rawSettings.cutoffHour
+            : 0;
+          const todayCycle = getCycleDateForTimestamp(Date.now(), cutoff);
+          settings = {
+            cutoffHour: cutoff,
+            trackingStartDate: typeof rawSettings.trackingStartDate === 'string' && /^\d{4}-\d{2}-\d{2}$/.test(rawSettings.trackingStartDate)
+              ? rawSettings.trackingStartDate
+              : todayCycle
+          };
+        } catch {
+          settings = { cutoffHour: 0, trackingStartDate: getCycleDateForTimestamp(Date.now(), 0) };
+        }
+
+        try {
+          const rawHist = JSON.parse(localStorage.getItem(KEYS.HISTORY) || '{}');
+          completedHistory = rawHist && typeof rawHist === 'object' && !Array.isArray(rawHist) ? rawHist : {};
+        } catch {
+          completedHistory = {};
+        }
+
+        saveSettings();
+        syncCompletedHistory();
+      }
+
+      function saveChunks() {
+        chunks.sort((a, b) => a.start - b.start);
+        localStorage.setItem(KEYS.CHUNKS, JSON.stringify(chunks));
+      }
+
+      function saveActiveSession() {
+        if (activeSession) {
+          localStorage.setItem(KEYS.ACTIVE, JSON.stringify(activeSession));
+        } else {
+          localStorage.removeItem(KEYS.ACTIVE);
+        }
+      }
+
+      function saveSettings() {
+        localStorage.setItem(KEYS.SETTINGS, JSON.stringify(settings));
+      }
+
+      function saveHistory() {
+        localStorage.setItem(KEYS.HISTORY, JSON.stringify(completedHistory));
+      }
+
+      // Cycle & Segment Computation
+      function getSegmentsForCycle(cycleDateStr) {
+        const { start: cycleStart, end: cycleEnd } = getCycleBounds(cycleDateStr, settings.cutoffHour);
+        const segs = [];
+        for (const chunk of chunks) {
+          const s = Math.max(chunk.start, cycleStart);
+          const e = Math.min(chunk.end, cycleEnd);
+          if (e > s) {
+            segs.push({
+              chunkId: chunk.id,
+              origStart: chunk.start,
+              origEnd: chunk.end,
+              s,
+              e,
+              clipped: chunk.start < cycleStart || chunk.end > cycleEnd
+            });
+          }
+        }
+        segs.sort((a, b) => a.s - b.s);
+        return { cycleStart, cycleEnd, segs };
+      }
+
+      function evaluateCycleStatus(totalMs) {
+        if (totalMs < MIN_7H_MS) {
+          return { key: 'under', label: 'Under (<7h)', cls: 'status-under' };
+        }
+        if (totalMs <= MAX_9H_MS) {
+          return { key: 'in-range', label: 'In Range (7–9h)', cls: 'status-in-range' };
+        }
+        return { key: 'over', label: 'Over (>9h)', cls: 'status-over' };
+      }
+
+      function summarizeCycle(cycleDateStr) {
+        const { cycleStart, cycleEnd, segs } = getSegmentsForCycle(cycleDateStr);
+        const totalMs = segs.reduce((acc, seg) => acc + (seg.e - seg.s), 0);
+        const status = evaluateCycleStatus(totalMs);
+        return {
+          date: cycleDateStr,
+          cycleStart,
+          cycleEnd,
+          segs,
+          totalMs,
+          chunkCount: segs.length,
+          status: status.key,
+          statusLabel: status.label,
+          statusCls: status.cls,
+          diff7hMs: totalMs - MIN_7H_MS,
+          diff8hMs: totalMs - MID_8H_MS
+        };
+      }
+
+      function syncCompletedHistory() {
+        const currentCycle = getCycleDateForTimestamp(Date.now(), settings.cutoffHour);
+        const datesToSync = new Set();
+
+        // Any already-recorded past cycles
+        for (const d of Object.keys(completedHistory)) {
+          if (d < currentCycle) datesToSync.add(d);
+          else delete completedHistory[d];
+        }
+
+        // Any past cycles from trackingStartDate up to yesterday
+        let cursor = settings.trackingStartDate;
+        let guard = 0;
+        while (cursor && cursor < currentCycle && guard < 3650) {
+          datesToSync.add(cursor);
+          cursor = addDaysYMD(cursor, 1);
+          guard++;
+        }
+
+        // Any past cycles touched by chunks
+        for (const c of chunks) {
+          const firstDate = getCycleDateForTimestamp(c.start, settings.cutoffHour);
+          const lastDate = getCycleDateForTimestamp(Math.max(c.start, c.end - 1), settings.cutoffHour);
+          let cur = firstDate;
+          let g = 0;
+          while (cur <= lastDate && g < 30) {
+            if (cur < currentCycle) datesToSync.add(cur);
+            cur = addDaysYMD(cur, 1);
+            g++;
+          }
+        }
+
+        for (const dateStr of datesToSync) {
+          const summary = summarizeCycle(dateStr);
+          completedHistory[dateStr] = {
+            date: summary.date,
+            totalMs: summary.totalMs,
+            chunkCount: summary.chunkCount,
+            status: summary.status,
+            diff7hMs: summary.diff7hMs,
+            diff8hMs: summary.diff8hMs,
+            updatedAt: Date.now()
+          };
+        }
+
+        saveHistory();
+      }
+
+      // Overlap validation
+      function findOverlappingChunk(start, end, ignoreId) {
+        return chunks.find((c) => c.id !== ignoreId && start < c.end && end > c.start);
+      }
+
+      // Rendering
+      function renderHeader() {
+        const h = pad2(settings.cutoffHour);
+        $('cycleSubtitle').textContent = `24h Cycle: ${h}:00 – ${h}:00`;
+      }
+
+      function renderLiveTimer() {
+        const card = $('timerCard');
+        const pill = $('livePill');
+        const pillText = $('livePillText');
+        const clock = $('liveClock');
+        const sub = $('liveSub');
+        const toggleBtn = $('toggleSleepBtn');
+        const discardBtn = $('discardLiveBtn');
+
+        const currentCycle = getCycleDateForTimestamp(Date.now(), settings.cutoffHour);
+        $('currentDateLabel').textContent = formatDisplayDate(currentCycle);
+
+        if (activeSession) {
+          const elapsed = Math.max(0, Date.now() - activeSession.start);
+          card.classList.add('is-sleeping');
+          pill.classList.add('active');
+          pillText.textContent = 'Sleeping Now';
+          clock.textContent = formatHMS(elapsed);
+          const startedDay = formatLocalYMD(new Date(activeSession.start));
+          const todayDay = formatLocalYMD(new Date());
+          const dayNote = startedDay === todayDay ? 'today' : startedDay;
+          sub.textContent = `Started at ${formatTimeHM(activeSession.start)} (${dayNote}) · Persisted offline`;
+          toggleBtn.textContent = 'Stop & Save Sleep';
+          toggleBtn.className = 'btn btn-stop';
+          discardBtn.style.display = 'inline-flex';
+        } else {
+          card.classList.remove('is-sleeping');
+          pill.classList.remove('active');
+          pillText.textContent = 'Ready to Record';
+          clock.textContent = '00:00:00';
+          sub.textContent = 'Tap Start Sleep when going to bed or taking a nap.';
+          toggleBtn.textContent = 'Start Sleep';
+          toggleBtn.className = 'btn btn-primary';
+          discardBtn.style.display = 'none';
+        }
+      }
+
+      function renderTimelineInto(barEl, ticksEl, cycleDateStr, includeLive) {
+        const { cycleStart, cycleEnd, segs } = getSegmentsForCycle(cycleDateStr);
+        const span = Math.max(1, cycleEnd - cycleStart);
+
+        // Clear existing dynamic elements while keeping grid
+        barEl.querySelectorAll('.timeline-seg, .timeline-now').forEach((el) => el.remove());
+
+        for (const seg of segs) {
+          const leftPct = ((seg.s - cycleStart) / span) * 100;
+          const widthPct = ((seg.e - seg.s) / span) * 100;
+          const div = document.createElement('div');
+          div.className = 'timeline-seg';
+          div.style.left = `${leftPct}%`;
+          div.style.width = `${Math.max(0.8, widthPct)}%`;
+          div.title = `${formatTimeHM(seg.s)} – ${formatTimeHM(seg.e)} (${formatDuration(seg.e - seg.s)})`;
+          div.addEventListener('click', () => openChunkModal(seg.chunkId));
+          barEl.appendChild(div);
+        }
+
+        const now = Date.now();
+        if (includeLive && activeSession && activeSession.start < cycleEnd && now > cycleStart) {
+          const ls = Math.max(activeSession.start, cycleStart);
+          const le = Math.min(now, cycleEnd);
+          if (le > ls) {
+            const div = document.createElement('div');
+            div.className = 'timeline-seg live-seg';
+            div.style.left = `${((ls - cycleStart) / span) * 100}%`;
+            div.style.width = `${Math.max(0.8, ((le - ls) / span) * 100)}%`;
+            barEl.appendChild(div);
+          }
+        }
+
+        if (now >= cycleStart && now <= cycleEnd) {
+          const marker = document.createElement('div');
+          marker.className = 'timeline-now';
+          marker.style.left = `${((now - cycleStart) / span) * 100}%`;
+          barEl.appendChild(marker);
+        }
+
+        // Ticks every 6 hours
+        const tickLabels = [];
+        for (let i = 0; i <= 4; i++) {
+          const h = (settings.cutoffHour + i * 6) % 24;
+          tickLabels.push(`<span>${pad2(h)}:00</span>`);
+        }
+        ticksEl.innerHTML = tickLabels.join('');
+      }
+
+      function renderChunkListInto(containerEl, segs, emptyMsg) {
+        containerEl.innerHTML = '';
+        if (segs.length === 0) {
+          const empty = document.createElement('div');
+          empty.className = 'empty-state';
+          empty.textContent = emptyMsg;
+          containerEl.appendChild(empty);
+          return;
+        }
+
+        for (const seg of segs) {
+          const row = document.createElement('div');
+          row.className = 'chunk-item';
+
+          const info = document.createElement('div');
+          info.className = 'chunk-info';
+
+          const timeEl = document.createElement('div');
+          timeEl.className = 'chunk-time tabular';
+          timeEl.textContent = `${formatTimeHM(seg.s)} – ${formatTimeHM(seg.e)} · ${formatDuration(seg.e - seg.s)}`;
+
+          const metaEl = document.createElement('div');
+          metaEl.className = 'chunk-meta';
+          metaEl.textContent = seg.clipped
+            ? `Full session: ${formatTimeHM(seg.origStart)} – ${formatTimeHM(seg.origEnd)} (${formatDuration(seg.origEnd - seg.origStart)})`
+            : 'Logged sleep block';
+
+          info.appendChild(timeEl);
+          info.appendChild(metaEl);
+
+          const actions = document.createElement('div');
+          actions.className = 'chunk-actions';
+
+          const editBtn = document.createElement('button');
+          editBtn.type = 'button';
+          editBtn.className = 'chip-btn';
+          editBtn.textContent = 'Edit';
+          editBtn.addEventListener('click', () => openChunkModal(seg.chunkId));
+
+          const delBtn = document.createElement('button');
+          delBtn.type = 'button';
+          delBtn.className = 'chip-btn del';
+          delBtn.textContent = 'Delete';
+          delBtn.addEventListener('click', () => deleteChunk(seg.chunkId));
+
+          actions.appendChild(editBtn);
+          actions.appendChild(delBtn);
+
+          row.appendChild(info);
+          row.appendChild(actions);
+          containerEl.appendChild(row);
+        }
+      }
+
+      function renderTodaySummary() {
+        const currentCycle = getCycleDateForTimestamp(Date.now(), settings.cutoffHour);
+        lastRenderedCycleDate = currentCycle;
+        const summary = summarizeCycle(currentCycle);
+
+        $('todayHeading').textContent = `Today (${formatDisplayDate(currentCycle)})`;
+        $('todayChunkCount').textContent = `${summary.chunkCount} ${summary.chunkCount === 1 ? 'chunk' : 'chunks'}`;
+        $('todayTotal').textContent = formatDuration(summary.totalMs);
+
+        const badge = $('todayStatusBadge');
+        badge.className = `status-badge ${summary.statusCls}`;
+        badge.textContent = summary.statusLabel;
+
+        const diff7El = $('diff7hVal');
+        diff7El.textContent = formatSignedDiff(summary.diff7hMs);
+        diff7El.className = `target-chip-val tabular ${summary.diff7hMs >= 0 ? 'val-pos' : 'val-neg'}`;
+
+        const diff8El = $('diff8hVal');
+        diff8El.textContent = formatSignedDiff(summary.diff8hMs);
+        diff8El.className = `target-chip-val tabular ${summary.diff8hMs >= 0 ? 'val-pos' : 'val-neg'}`;
+
+        const h = pad2(settings.cutoffHour);
+        $('timelineWindowText').textContent = `${h}:00 – ${h}:00 (+24h)`;
+
+        renderTimelineInto($('todayTimelineBar'), $('todayTimelineTicks'), currentCycle, true);
+        renderChunkListInto($('todayChunkList'), summary.segs, 'No sleep chunks logged in the current 24-hour cycle yet.');
+      }
+
+      function renderHistory() {
+        const list = $('historyList');
+        const currentCycle = getCycleDateForTimestamp(Date.now(), settings.cutoffHour);
+        const dates = Object.keys(completedHistory)
+          .filter((d) => d < currentCycle)
+          .sort((a, b) => (a < b ? 1 : -1));
+
+        $('historyCountLabel').textContent = `${dates.length} ${dates.length === 1 ? 'cycle' : 'cycles'}`;
+        list.innerHTML = '';
+
+        if (dates.length === 0) {
+          const empty = document.createElement('div');
+          empty.className = 'empty-state';
+          empty.textContent = 'Completed 24-hour cycles will appear here permanently once a cycle finishes (or when you log past sleep).';
+          list.appendChild(empty);
+          return;
+        }
+
+        for (const d of dates) {
+          const rec = completedHistory[d];
+          const status = evaluateCycleStatus(rec.totalMs);
+
+          const btn = document.createElement('button');
+          btn.type = 'button';
+          btn.className = 'history-row';
+          btn.addEventListener('click', () => openDayModal(d));
+
+          const top = document.createElement('div');
+          top.className = 'history-top';
+
+          const dateSpan = document.createElement('span');
+          dateSpan.className = 'history-date';
+          dateSpan.textContent = formatDisplayDate(d);
+
+          const rightTop = document.createElement('span');
+          rightTop.style.display = 'inline-flex';
+          rightTop.style.alignItems = 'center';
+          rightTop.style.gap = '8px';
+
+          const badge = document.createElement('span');
+          badge.className = `mini-badge ${status.cls}`;
+          badge.textContent = status.key === 'in-range' ? '7–9h' : (status.key === 'under' ? '<7h' : '>9h');
+
+          const totalSpan = document.createElement('span');
+          totalSpan.className = 'history-total tabular';
+          totalSpan.textContent = formatDuration(rec.totalMs);
+
+          rightTop.appendChild(badge);
+          rightTop.appendChild(totalSpan);
+          top.appendChild(dateSpan);
+          top.appendChild(rightTop);
+
+          const bottom = document.createElement('div');
+          bottom.className = 'history-bottom tabular';
+
+          const chunksSpan = document.createElement('span');
+          chunksSpan.textContent = `${rec.chunkCount} ${rec.chunkCount === 1 ? 'chunk' : 'chunks'}`;
+
+          const d7 = document.createElement('span');
+          d7.innerHTML = `7h min: <strong class="${rec.diff7hMs >= 0 ? 'val-pos' : 'val-neg'}">${formatSignedDiff(rec.diff7hMs)}</strong>`;
+
+          const d8 = document.createElement('span');
+          d8.innerHTML = `8h mid: <strong class="${rec.diff8hMs >= 0 ? 'val-pos' : 'val-neg'}">${formatSignedDiff(rec.diff8hMs)}</strong>`;
+
+          bottom.appendChild(chunksSpan);
+          bottom.appendChild(d7);
+          bottom.appendChild(d8);
+
+          btn.appendChild(top);
+          btn.appendChild(bottom);
+          list.appendChild(btn);
+        }
+      }
+
+      function renderAll() {
+        renderHeader();
+        renderLiveTimer();
+        renderTodaySummary();
+        renderHistory();
+        if (inspectedCycleDate) {
+          renderDayModalContent(inspectedCycleDate);
+        }
+      }
+
+      // Actions
+      function toggleSleepSession() {
+        if (activeSession) {
+          const end = Date.now();
+          const start = activeSession.start;
+          if (end - start < 1000) {
+            activeSession = null;
+            saveActiveSession();
+            renderLiveTimer();
+            showToast('Session too short (<1s), discarded');
+            return;
+          }
+          const overlap = findOverlappingChunk(start, end, null);
+          if (overlap) {
+            showToast('Overlaps an existing logged chunk — adjust in Manual Add');
+            return;
+          }
+          chunks.push({ id: generateId(), start, end });
+          saveChunks();
+          activeSession = null;
+          saveActiveSession();
+          syncCompletedHistory();
+          renderAll();
+          showToast(`Saved ${formatDuration(end - start)} sleep chunk`);
+        } else {
+          activeSession = { start: Date.now() };
+          saveActiveSession();
+          renderAll();
+          showToast('Sleep timer started');
+        }
+      }
+
+      function discardLiveSession() {
+        if (!activeSession) return;
+        if (!confirm('Discard the currently running sleep timer without saving?')) return;
+        activeSession = null;
+        saveActiveSession();
+        renderAll();
+        showToast('Live timer discarded');
+      }
+
+      function deleteChunk(chunkId) {
+        const target = chunks.find((c) => c.id === chunkId);
+        if (!target) return;
+        if (!confirm(`Delete sleep chunk ${formatTimeHM(target.start)} – ${formatTimeHM(target.end)} (${formatDuration(target.end - target.start)})?`)) {
+          return;
+        }
+        chunks = chunks.filter((c) => c.id !== chunkId);
+        saveChunks();
+        syncCompletedHistory();
+        renderAll();
+        showToast('Chunk deleted');
+      }
+
+      // Chunk Modal (Manual Add & Edit)
+      function openChunkModal(chunkId, defaultCycleDate) {
+        editingChunkId = chunkId || null;
+        $('chunkFormError').style.display = 'none';
+
+        if (editingChunkId) {
+          const c = chunks.find((item) => item.id === editingChunkId);
+          if (!c) return;
+          $('chunkModalTitle').textContent = 'Edit Sleep Chunk';
+          $('chunkStartInput').value = toLocalDatetimeInputValue(c.start);
+          $('chunkEndInput').value = toLocalDatetimeInputValue(c.end);
+          $('quickPresets').style.display = 'none';
+        } else {
+          $('chunkModalTitle').textContent = 'Manual Add Sleep Chunk';
+          $('quickPresets').style.display = 'flex';
+          let defaultEnd = Date.now();
+          if (defaultCycleDate) {
+            const { start, end } = getCycleBounds(defaultCycleDate, settings.cutoffHour);
+            defaultEnd = Math.min(Date.now(), start + 8 * HOUR_MS);
+            if (defaultEnd <= start) defaultEnd = end - HOUR_MS;
+          }
+          const defaultStart = defaultEnd - 90 * 60000;
+          $('chunkStartInput').value = toLocalDatetimeInputValue(defaultStart);
+          $('chunkEndInput').value = toLocalDatetimeInputValue(defaultEnd);
+        }
+
+        updateChunkPreview();
+        $('chunkModal').classList.add('open');
+      }
+
+      function closeChunkModal() {
+        $('chunkModal').classList.remove('open');
+        editingChunkId = null;
+      }
+
+      function updateChunkPreview() {
+        const s = parseLocalDatetimeInput($('chunkStartInput').value);
+        const e = parseLocalDatetimeInput($('chunkEndInput').value);
+        const preview = $('chunkDurationPreview');
+        if (Number.isNaN(s) || Number.isNaN(e)) {
+          preview.textContent = 'Duration: --';
+          return;
+        }
+        if (e <= s) {
+          preview.textContent = 'Duration: Invalid (end must be after start)';
+          return;
+        }
+        preview.textContent = `Duration: ${formatDuration(e - s)}`;
+      }
+
+      function saveChunkFromModal() {
+        const errEl = $('chunkFormError');
+        errEl.style.display = 'none';
+
+        const start = parseLocalDatetimeInput($('chunkStartInput').value);
+        const end = parseLocalDatetimeInput($('chunkEndInput').value);
+
+        if (Number.isNaN(start) || Number.isNaN(end)) {
+          errEl.textContent = 'Please select both start and end date/time.';
+          errEl.style.display = 'block';
+          return;
+        }
+        if (end <= start) {
+          errEl.textContent = 'End time must be after start time.';
+          errEl.style.display = 'block';
+          return;
+        }
+        if (end - start > 24 * HOUR_MS) {
+          errEl.textContent = 'A single sleep chunk cannot exceed 24 hours.';
+          errEl.style.display = 'block';
+          return;
+        }
+
+        const overlap = findOverlappingChunk(start, end, editingChunkId);
+        if (overlap) {
+          errEl.textContent = `Overlaps an existing chunk (${formatTimeHM(overlap.start)} – ${formatTimeHM(overlap.end)}).`;
+          errEl.style.display = 'block';
+          return;
+        }
+
+        if (editingChunkId) {
+          const idx = chunks.findIndex((c) => c.id === editingChunkId);
+          if (idx !== -1) {
+            chunks[idx] = { id: editingChunkId, start, end };
+          }
+          showToast('Sleep chunk updated');
+        } else {
+          chunks.push({ id: generateId(), start, end });
+          showToast('Sleep chunk added');
+        }
+
+        saveChunks();
+        syncCompletedHistory();
+        closeChunkModal();
+        renderAll();
+      }
+
+      // History Day Modal
+      function openDayModal(cycleDateStr) {
+        inspectedCycleDate = cycleDateStr;
+        renderDayModalContent(cycleDateStr);
+        $('dayModal').classList.add('open');
+      }
+
+      function renderDayModalContent(cycleDateStr) {
+        const summary = summarizeCycle(cycleDateStr);
+        $('dayModalTitle').textContent = formatDisplayDate(cycleDateStr);
+
+        $('dayModalSummary').innerHTML = `
+          <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:8px;">
+            <span class="tabular" style="font-size:1.5rem;font-weight:800;">${formatDuration(summary.totalMs)}</span>
+            <span class="status-badge ${summary.statusCls}">${summary.statusLabel}</span>
+          </div>
+          <div class="tabular" style="font-size:0.84rem;color:var(--text-dim);display:flex;gap:14px;flex-wrap:wrap;">
+            <span>7h min: <strong class="${summary.diff7hMs >= 0 ? 'val-pos' : 'val-neg'}">${formatSignedDiff(summary.diff7hMs)}</strong></span>
+            <span>8h mid: <strong class="${summary.diff8hMs >= 0 ? 'val-pos' : 'val-neg'}">${formatSignedDiff(summary.diff8hMs)}</strong></span>
+          </div>
+        `;
+
+        renderTimelineInto($('dayModalTimelineBar'), $('dayModalTimelineTicks'), cycleDateStr, false);
+        renderChunkListInto($('dayModalChunkList'), summary.segs, 'No sleep chunks logged for this 24-hour cycle.');
+      }
+
+      function closeDayModal() {
+        $('dayModal').classList.remove('open');
+        inspectedCycleDate = null;
+      }
+
+      // Settings Modal
+      function populateCutoffOptions() {
+        const sel = $('cutoffHourSelect');
+        sel.innerHTML = '';
+        for (let h = 0; h < 24; h++) {
+          const opt = document.createElement('option');
+          opt.value = String(h);
+          opt.textContent = h === 0 ? '00:00 (Midnight - Default)' : `${pad2(h)}:00`;
+          sel.appendChild(opt);
+        }
+      }
+
+      function openSettingsModal() {
+        $('cutoffHourSelect').value = String(settings.cutoffHour);
+        $('settingsModal').classList.add('open');
+      }
+
+      function closeSettingsModal() {
+        $('settingsModal').classList.remove('open');
+      }
+
+      function saveSettingsFromModal() {
+        const nextCutoff = parseInt($('cutoffHourSelect').value, 10);
+        if (!Number.isNaN(nextCutoff) && nextCutoff >= 0 && nextCutoff <= 23) {
+          settings.cutoffHour = nextCutoff;
+          saveSettings();
+          syncCompletedHistory();
+          renderAll();
+          showToast(`Cycle cutoff set to ${pad2(nextCutoff)}:00`);
+        }
+        closeSettingsModal();
+      }
+
+      function resetAllData() {
+        if (!confirm('Delete ALL sleep chunks, active timer, and history permanently? This cannot be undone.')) return;
+        if (!confirm('Are you completely sure? Consider exporting a JSON backup first.')) return;
+        localStorage.removeItem(KEYS.CHUNKS);
+        localStorage.removeItem(KEYS.ACTIVE);
+        localStorage.removeItem(KEYS.SETTINGS);
+        localStorage.removeItem(KEYS.HISTORY);
+        loadState();
+        closeSettingsModal();
+        renderAll();
+        showToast('All data cleared');
+      }
+
+      // Export & Import
+      function downloadFile(filename, content, mimeType) {
+        const blob = new Blob([content], { type: mimeType });
+        const url = URL.createObjectURL(blob);
+        const a = document.createElement('a');
+        a.href = url;
+        a.download = filename;
+        document.body.appendChild(a);
+        a.click();
+        a.remove();
+        setTimeout(() => URL.revokeObjectURL(url), 1000);
+      }
+
+      function exportJSON() {
+        syncCompletedHistory();
+        const payload = {
+          app: 'SleepRecorder',
+          version: 1,
+          exportedAt: new Date().toISOString(),
+          settings,
+          activeSession,
+          chunks,
+          completedCycles: completedHistory
+        };
+        const stamp = formatLocalYMD(new Date());
+        downloadFile(`sleeprecorder-backup-${stamp}.json`, JSON.stringify(payload, null, 2), 'application/json');
+        showToast('JSON backup exported');
+      }
+
+      function exportCSV() {
+        syncCompletedHistory();
+        const currentCycle = getCycleDateForTimestamp(Date.now(), settings.cutoffHour);
+        const todaySummary = summarizeCycle(currentCycle);
+
+        const rows = [
+          ['Date', 'Cycle_State', 'Total_Hours', 'Total_Minutes', 'Formatted_Duration', 'Chunks', 'Status_7_to_9h', 'Diff_vs_7h_Min_Minutes', 'Diff_vs_8h_Mid_Minutes']
+        ];
+
+        function pushCycleRow(date, totalMs, chunkCount, stateLabel) {
+          const totalMins = Math.round(totalMs / 60000);
+          const totalHrs = (totalMs / HOUR_MS).toFixed(2);
+          const st = evaluateCycleStatus(totalMs);
+          const diff7Mins = Math.round((totalMs - MIN_7H_MS) / 60000);
+          const diff8Mins = Math.round((totalMs - MID_8H_MS) / 60000);
+          rows.push([
+            date,
+            stateLabel,
+            totalHrs,
+            String(totalMins),
+            formatDuration(totalMs),
+            String(chunkCount),
+            st.label,
+            String(diff7Mins),
+            String(diff8Mins)
+          ]);
+        }
+
+        // Include current cycle first
+        pushCycleRow(currentCycle, todaySummary.totalMs, todaySummary.chunkCount, 'Current_In_Progress');
+
+        const pastDates = Object.keys(completedHistory)
+          .filter((d) => d < currentCycle)
+          .sort((a, b) => (a < b ? 1 : -1));
+
+        for (const d of pastDates) {
+          const r = completedHistory[d];
+          pushCycleRow(r.date, r.totalMs, r.chunkCount, 'Completed');
+        }
+
+        const csvContent = rows
+          .map((cols) => cols.map((v) => `"${String(v).replace(/"/g, '""')}"`).join(','))
+          .join('\n');
+
+        const stamp = formatLocalYMD(new Date());
+        downloadFile(`sleeprecorder-history-${stamp}.csv`, csvContent, 'text/csv;charset=utf-8');
+        showToast('CSV history exported');
+      }
+
+      function handleImportFile(file) {
+        if (!file) return;
+        const reader = new FileReader();
+        reader.onload = () => {
+          try {
+            const parsed = JSON.parse(String(reader.result || ''));
+            const rawChunks = Array.isArray(parsed) ? parsed : parsed.chunks;
+            if (!Array.isArray(rawChunks)) {
+              showToast('Invalid JSON backup format');
+              return;
+            }
+
+            const validChunks = rawChunks
+              .filter((c) => c && typeof c.start === 'number' && typeof c.end === 'number' && c.end > c.start)
+              .map((c) => ({ id: String(c.id || generateId()), start: c.start, end: c.end }));
+
+            pendingImportPayload = {
+              chunks: validChunks,
+              settings: parsed && parsed.settings && typeof parsed.settings === 'object' ? parsed.settings : null
+            };
+
+            $('importSummaryText').textContent = `Found ${validChunks.length} valid sleep ${validChunks.length === 1 ? 'chunk' : 'chunks'} in "${file.name}". Choose how to restore:`;
+            $('importModal').classList.add('open');
+          } catch {
+            showToast('Could not parse JSON file');
+          } finally {
+            $('importFileInput').value = '';
+          }
+        };
+        reader.readAsText(file);
+      }
+
+      function applyImport(mode) {
+        if (!pendingImportPayload) return;
+        if (mode === 'replace') {
+          chunks = pendingImportPayload.chunks;
+          completedHistory = {};
+          if (pendingImportPayload.settings) {
+            const ch = pendingImportPayload.settings.cutoffHour;
+            if (Number.isInteger(ch) && ch >= 0 && ch <= 23) {
+              settings.cutoffHour = ch;
+            }
+            if (typeof pendingImportPayload.settings.trackingStartDate === 'string') {
+              settings.trackingStartDate = pendingImportPayload.settings.trackingStartDate;
+            }
+          }
+          saveSettings();
+          showToast(`Replaced with ${chunks.length} chunks`);
+        } else if (mode === 'merge') {
+          let added = 0;
+          for (const item of pendingImportPayload.chunks) {
+            const duplicate = chunks.some((c) => c.start === item.start && c.end === item.end);
+            const overlap = findOverlappingChunk(item.start, item.end, null);
+            if (!duplicate && !overlap) {
+              chunks.push({ id: generateId(), start: item.start, end: item.end });
+              added++;
+            }
+          }
+          showToast(`Merged ${added} new non-overlapping chunks`);
+        }
+
+        pendingImportPayload = null;
+        $('importModal').classList.remove('open');
+        saveChunks();
+        syncCompletedHistory();
+        renderAll();
+      }
+
+      // Event Listeners
+      function bindEvents() {
+        $('toggleSleepBtn').addEventListener('click', toggleSleepSession);
+        $('discardLiveBtn').addEventListener('click', discardLiveSession);
+        $('openManualAddBtn').addEventListener('click', () => openChunkModal(null));
+
+        $('closeChunkModalBtn').addEventListener('click', closeChunkModal);
+        $('cancelChunkBtn').addEventListener('click', closeChunkModal);
+        $('saveChunkBtn').addEventListener('click', saveChunkFromModal);
+        $('chunkStartInput').addEventListener('input', updateChunkPreview);
+        $('chunkEndInput').addEventListener('input', updateChunkPreview);
+
+        $('quickPresets').addEventListener('click', (e) => {
+          const btn = e.target.closest('.preset-chip');
+          if (!btn) return;
+          const mins = parseInt(btn.dataset.mins, 10);
+          const endVal = parseLocalDatetimeInput($('chunkEndInput').value);
+          const end = Number.isNaN(endVal) ? Date.now() : endVal;
+          const start = end - mins * 60000;
+          $('chunkStartInput').value = toLocalDatetimeInputValue(start);
+          $('chunkEndInput').value = toLocalDatetimeInputValue(end);
+          updateChunkPreview();
+        });
+
+        $('closeDayModalBtn').addEventListener('click', closeDayModal);
+        $('addChunkToDayBtn').addEventListener('click', () => {
+          const targetDate = inspectedCycleDate;
+          closeDayModal();
+          openChunkModal(null, targetDate);
+        });
+
+        $('openSettingsBtn').addEventListener('click', openSettingsModal);
+        $('closeSettingsBtn').addEventListener('click', closeSettingsModal);
+        $('saveSettingsBtn').addEventListener('click', saveSettingsFromModal);
+        $('clearAllDataBtn').addEventListener('click', resetAllData);
+
+        $('exportJsonBtn').addEventListener('click', exportJSON);
+        $('exportCsvBtn').addEventListener('click', exportCSV);
+        $('importJsonBtn').addEventListener('click', () => $('importFileInput').click());
+        $('importFileInput').addEventListener('change', (e) => handleImportFile(e.target.files[0]));
+
+        $('closeImportModalBtn').addEventListener('click', () => $('importModal').classList.remove('open'));
+        $('importCancelBtn').addEventListener('click', () => $('importModal').classList.remove('open'));
+        $('importMergeBtn').addEventListener('click', () => applyImport('merge'));
+        $('importReplaceBtn').addEventListener('click', () => applyImport('replace'));
+
+        // Backdrop click to close modals
+        [$('chunkModal'), $('dayModal'), $('settingsModal'), $('importModal')].forEach((backdrop) => {
+          backdrop.addEventListener('click', (e) => {
+            if (e.target === backdrop) backdrop.classList.remove('open');
+          });
+        });
+
+        // Tick every second for live timer and rollover check
+        setInterval(() => {
+          const currentCycle = getCycleDateForTimestamp(Date.now(), settings.cutoffHour);
+          if (currentCycle !== lastRenderedCycleDate) {
+            syncCompletedHistory();
+            renderAll();
+          } else {
+            renderLiveTimer();
+            if (activeSession) {
+              renderTimelineInto($('todayTimelineBar'), $('todayTimelineTicks'), currentCycle, true);
+            }
+          }
+        }, 1000);
+
+        document.addEventListener('visibilitychange', () => {
+          if (!document.hidden) {
+            syncCompletedHistory();
+            renderAll();
+          }
+        });
+
+        // PWA Install Prompt
+        window.addEventListener('beforeinstallprompt', (e) => {
+          e.preventDefault();
+          deferredInstallPrompt = e;
+          $('installBtn').style.display = 'inline-flex';
+        });
+
+        $('installBtn').addEventListener('click', async () => {
+          if (!deferredInstallPrompt) return;
+          deferredInstallPrompt.prompt();
+          await deferredInstallPrompt.userChoice;
+          deferredInstallPrompt = null;
+          $('installBtn').style.display = 'none';
+        });
+      }
+
+      // Service Worker Registration
+      if ('serviceWorker' in navigator) {
+        window.addEventListener('load', () => {
+          navigator.serviceWorker.register('./sw.js').catch(() => {});
+        });
+      }
+
+      // Init
+      populateCutoffOptions();
+      loadState();
+      bindEvents();
+      renderAll();
+    })();
+  </script>
+</body>
+</html>
